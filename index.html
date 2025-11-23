@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualiseur GeoServer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1001;
+        }
+        .header-title {
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .authors {
+            text-align: right;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .authors-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+        .control-panel {
+            width: 320px;
+            background: white;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        h2 {
+            color: #2c3e50;
+            font-size: 18px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+        }
+        .section {
+            margin-bottom: 25px;
+        }
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .radio-option {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .radio-option:hover {
+            background: #f0f8ff;
+        }
+        .radio-option input[type="radio"] {
+            margin-right: 10px;
+            cursor: pointer;
+        }
+        .radio-option label {
+            cursor: pointer;
+            flex: 1;
+        }
+        .legend-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+        }
+        .legend-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+        .legend-content {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+        .color-box {
+            width: 30px;
+            height: 20px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+        .reset-button {
+            width: 100%;
+            padding: 12px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            transition: background 0.3s;
+        }
+        .reset-button:hover {
+            background: #2980b9;
+        }
+        .disabled {
+            color: #999;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-title">Projet Web Mapping 2025/2026</div>
+        <div class="authors">
+            <div class="authors-title">Réalisé par:</div>
+            <div>AILLAL Ahmed N: 03</div>
+            <div>LASFAR Yahya N: 44</div>
+            <div>NACIRI Oussama N: 46</div>
+            <div>SADIKI Mohamed Larbi N: 52</div>
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <div id="map"></div>
+        <div class="control-panel">
+        <button class="reset-button" onclick="resetView()">🔄 Réinitialiser la vue</button>
+        
+        <div class="section">
+            <h2>1. Sélection de Rendu :</h2>
+            <div class="radio-group">
+                <div class="radio-option">
+                    <input type="radio" id="rvb" name="render" value="ortho" checked>
+                    <label for="rvb">Couleurs Naturelles (RVB)</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="ndvi" name="render" value="ndvi">
+                    <label for="ndvi">NDVI (Végétation)</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="ndwi" name="render" value="ndwi">
+                    <label for="ndwi">NDWI (Eau)</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="sol" name="render" value="sol">
+                    <label for="sol">Sol Nu</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>2. Sélection de Source :</h2>
+            <div class="radio-group">
+                <div class="radio-option">
+                    <input type="radio" id="original" name="source" value="orthophoto" checked>
+                    <label for="original">Original (Layer: ortho)</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="optimise" name="source" value="cog">
+                    <label for="optimise">Optimisé (Layer: ortho_COG_FIXED)</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Légende :</h2>
+            <div class="legend-box">
+                <div class="legend-title" id="legend-title">Couleurs Naturelles</div>
+                <div class="legend-content" id="legend-content">
+                    Affichage par défaut de l'orthophoto (RVB).
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        // Configuration de l'emprise initiale
+        const initialBounds = [
+            [44.5096232820584561, -88.0241512179080843],
+            [44.5109997159404571, -88.0225170087080784]
+        ];
+
+        // Initialisation de la carte
+        const map = L.map('map', {
+            center: [44.5103115, -88.0233341],
+            zoom: 18,
+            maxZoom: 22,
+            minZoom: 10
+        });
+
+        // Fond de carte
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Zoomer sur l'emprise initiale
+        map.fitBounds(initialBounds);
+
+        // Variable pour stocker la couche WMS actuelle
+        let currentLayer = null;
+
+        // URL de votre GeoServer (à adapter selon votre configuration)
+        const GEOSERVER_URL = 'http://localhost:8080/geoserver/indices_exo3/wms';
+
+        // Configuration des légendes
+        const legends = {
+            ortho: {
+                title: 'Couleurs Naturelles',
+                content: 'Affichage par défaut de l\'orthophoto (RVB).'
+            },
+            ndvi: {
+                title: 'NDVI - Indice de Végétation',
+                content: `
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #ffffff;"></div>
+                        <span>≤ -0,6000 (Eau, surfaces minérales)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #fdae61;"></div>
+                        <span>-0,6000 à -0,2000 (Sol nu, végétation clairsemée)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #ffffbf;"></div>
+                        <span>-0,2000 à 0,2000 (Végétation faible)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #abdda4;"></div>
+                        <span>0,2000 à 0,6000 (Végétation modérée)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #2b83ba;"></div>
+                        <span>> 0,6000 (Végétation dense et saine)</span>
+                    </div>
+                `
+            },
+            ndwi: {
+                title: 'NDWI - Indice d\'Humidité',
+                content: `
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #ba4040;"></div>
+                        <span>≤ -0,6000 (Zones très sèches)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #fdae61;"></div>
+                        <span>-0,6000 à -0,2000 (Faible humidité)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #ffffbf;"></div>
+                        <span>-0,2000 à 0,2000 (Humidité modérée)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #abdda4;"></div>
+                        <span>0,2000 à 0,6000 (Humidité élevée)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #ffffff;"></div>
+                        <span>> 0,6000 (Eau libre)</span>
+                    </div>
+                `
+            },
+            sol: {
+                title: 'Masque de Sol Nu',
+                content: `
+                    <div class="legend-item">
+                        <div class="color-box" style="background: #ba302b;"></div>
+                        <span>Sol Nu Détecté</span>
+                    </div>
+                    <p style="margin-top: 10px; font-size: 12px; color: #666;">
+                        Ce masque identifie les zones de sol nu exposé, utile pour l'analyse de l'érosion et la planification agricole.
+                    </p>
+                `
+            }
+        };
+
+        // Fonction pour mettre à jour la légende
+        function updateLegend(renderType) {
+            const legend = legends[renderType];
+            document.getElementById('legend-title').textContent = legend.title;
+            document.getElementById('legend-content').innerHTML = legend.content;
+        }
+
+        // Fonction pour mettre à jour la couche
+        function updateLayer() {
+            const renderType = document.querySelector('input[name="render"]:checked').value;
+            const sourceType = document.querySelector('input[name="source"]:checked').value;
+            
+            let layerName;
+            
+            // Déterminer le nom de la couche selon la sélection
+            if (renderType === 'ortho') {
+                layerName = sourceType === 'orthophoto' ? 'orthophoto' : 'orthophoto_COG';
+            } else if (renderType === 'ndvi') {
+                layerName = sourceType === 'orthophoto' ? 'NDVI_orthophoto' : 'NDVI_COG';
+            } else if (renderType === 'ndwi') {
+                layerName = sourceType === 'orthophoto' ? 'NDWI_orthophoto' : 'NDWI_COG';
+            } else if (renderType === 'sol') {
+                layerName = sourceType === 'orthophoto' ? 'Sol_Masque_orthophoto' : 'Sol_Masque_COG';
+            }
+            
+            // Supprimer l'ancienne couche si elle existe
+            if (currentLayer) {
+                map.removeLayer(currentLayer);
+            }
+            
+            // Créer et ajouter la nouvelle couche WMS
+            currentLayer = L.tileLayer.wms(GEOSERVER_URL, {
+                layers: 'indices_exo3:' + layerName,
+                format: 'image/png',
+                transparent: true,
+                version: '1.1.0',
+                attribution: 'GeoServer'
+            }).addTo(map);
+            
+            // Mettre à jour la légende
+            updateLegend(renderType);
+        }
+
+        // Fonction pour réinitialiser la vue
+        function resetView() {
+            map.fitBounds(initialBounds);
+        }
+
+        // Écouteurs d'événements pour les boutons radio
+        document.querySelectorAll('input[name="render"]').forEach(radio => {
+            radio.addEventListener('change', updateLayer);
+        });
+        
+        document.querySelectorAll('input[name="source"]').forEach(radio => {
+            radio.addEventListener('change', updateLayer);
+        });
+
+        // Charger la couche initiale
+        updateLayer();
+    </script>
+</body>
+</html>
